@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Consultar clientes</title>
+  <!--<style>
+    table { border-collapse: collapse; margin-top: 20px; }
+    th, td { border: 1px solid #999; padding: 6px 12px; text-align: left; }
+    th { background: #eee; }
+    .volver {
+  display: inline-block;
+  margin-bottom: 15px;
+  padding: 8px 14px;
+  background: #2c6fbb;
+  color: white;
+  text-decoration: none;
+  border-radius: 6px;
+}
+.volver:hover { background: #1f5290; }
+  </style>-->
+</head>
+<body>
+  <h1>Consultar clientes</h1>
+
+  <label for="nif">NIF:</label>
+  <input type="text" id="nif" list="listaNifs" placeholder="Selecciona un NIF" autocomplete="off" />
+  <datalist id="listaNifs"></datalist>
+
+  <button type="button" id="procesar">Procesar</button>
+
+  <table id="tabla" hidden>
+    <thead>
+      <tr><th>NIF</th><th>Nombre</th><th>Dirección</th><th>Teléfono</th><th>Email</th></tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+  <p id="mensaje"></p>
+
+  <script>
+    const inputNif = document.getElementById('nif');
+    const lista    = document.getElementById('listaNifs');
+    const boton    = document.getElementById('procesar');
+    const tabla    = document.getElementById('tabla');
+    const cuerpo   = tabla.querySelector('tbody');
+    const mensaje  = document.getElementById('mensaje');
+
+    // 1. Rellenar el desplegable con los NIF
+    fetch('../PHP/listar_nifs.php')
+      .then(r => r.json())
+      .then(nifs => {
+        nifs.forEach(nif => {
+          const opcion = document.createElement('option');
+          opcion.value = nif;
+          lista.appendChild(opcion);
+        });
+      });
+
+    // 2. Pintar la tabla al pulsar Procesar
+    boton.addEventListener('click', () => {
+      const nif = inputNif.value.trim();
+      mensaje.textContent = 'Consultando...';
+
+      fetch('../PHP/obtener_clientes.php?NIF=' + encodeURIComponent(nif))
+        .then(r => r.text())
+        .then(texto => {
+          let clientes;
+          try {
+            clientes = JSON.parse(texto);
+          } catch (e) {
+            tabla.hidden = true;
+            mensaje.textContent = 'Respuesta no válida del servidor: ' + texto;
+            return;
+          }
+
+          cuerpo.innerHTML = '';
+          mensaje.textContent = '';
+
+          if (clientes.length === 0) {
+            tabla.hidden = true;
+            mensaje.textContent = 'No se han encontrado clientes.';
+            return;
+          }
+
+          clientes.forEach(c => {
+            const fila = document.createElement('tr');
+            ['NIF', 'NOMBRE', 'DIRECCION', 'TELEFONO', 'EMAIL'].forEach(campo => {
+              const celda = document.createElement('td');
+              celda.textContent = c[campo] ?? '';
+              fila.appendChild(celda);
+            });
+            cuerpo.appendChild(fila);
+          });
+          tabla.hidden = false;
+        })
+        .catch(err => {
+          mensaje.textContent = 'Error de conexión: ' + err;
+        });
+    });
+  </script>
+  <a href="inicio.html" class="volver">← Volver al inicio</a>
+
+</body>
+</html>

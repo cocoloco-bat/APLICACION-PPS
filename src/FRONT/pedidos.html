@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pedidos de un cliente</title>
+  <!--<style>
+    table { border-collapse: collapse; margin-top: 20px; }
+    th, td { border: 1px solid #999; padding: 6px 12px; text-align: left; }
+    th { background: #eee; }
+    td.num { text-align: right; }
+    #total { font-size: 1.2em; font-weight: bold; margin-top: 15px; }
+    #mensaje { color: red; }
+    .volver {
+  display: inline-block;
+  margin-bottom: 15px;
+  padding: 8px 14px;
+  background: #2c6fbb;
+  color: white;
+  text-decoration: none;
+  border-radius: 6px;
+}
+.volver:hover { background: #1f5290; }
+  </style> -->
+</head>
+<body>
+  <h1>Pedidos de un cliente</h1>
+  <label for="nif">NIF:</label>
+  <input type="text" id="nif" list="listaNifs" placeholder="Selecciona un NIF" autocomplete="off" />
+  <datalist id="listaNifs"></datalist>
+  <button type="button" id="ver">Ver pedidos</button>
+
+  <div id="zonaPedidos" hidden>
+    <h2 id="titulo"></h2>
+
+    <table>
+      <thead>
+        <tr><th>Nº pedido</th><th>Importe (€)</th></tr>
+      </thead>
+      <tbody id="cuerpo"></tbody>
+    </table>
+
+    <p id="total"></p>
+  </div>
+
+  <p id="mensaje"></p>
+
+  <script>
+    const inputNif = document.getElementById('nif');
+    const lista    = document.getElementById('listaNifs');
+    const zona     = document.getElementById('zonaPedidos');
+    const cuerpo   = document.getElementById('cuerpo');
+    const mensaje  = document.getElementById('mensaje');
+
+    function formato(n) {
+      return Number(n).toFixed(2);
+    }
+
+    // Rellenar el desplegable de NIF
+    fetch('../PHP/listar_nifs.php')
+      .then(r => r.json())
+      .then(nifs => {
+        nifs.forEach(nif => {
+          const opcion = document.createElement('option');
+          opcion.value = nif;
+          lista.appendChild(opcion);
+        });
+      });
+
+    // Consultar y pintar los pedidos del NIF elegido
+    document.getElementById('ver').addEventListener('click', async () => {
+      const nif = inputNif.value.trim();
+      mensaje.textContent = '';
+
+      if (nif === '') {
+        zona.hidden = true;
+        mensaje.textContent = 'Selecciona un NIF';
+        return;
+      }
+
+      let datos;
+      try {
+        const r = await fetch('../PHP/obtener_pedidos.php?NIF=' + encodeURIComponent(nif));
+        const texto = await r.text();
+        try {
+          datos = JSON.parse(texto);
+        } catch (e) {
+          zona.hidden = true;
+          mensaje.textContent = 'Respuesta no válida del servidor: ' + texto;
+          return;
+        }
+      } catch (err) {
+        zona.hidden = true;
+        mensaje.textContent = 'Error de conexión: ' + err;
+        return;
+      }
+
+      if (!datos.ok) {
+        zona.hidden = true;
+        mensaje.textContent = datos.error;
+        return;
+      }
+
+      document.getElementById('titulo').textContent = 'Pedidos de ' + datos.cliente;
+      cuerpo.innerHTML = '';
+
+      if (datos.pedidos.length === 0) {
+        const fila = document.createElement('tr');
+        const celda = document.createElement('td');
+        celda.colSpan = 2;
+        celda.textContent = 'Este cliente no tiene pedidos';
+        fila.appendChild(celda);
+        cuerpo.appendChild(fila);
+      } else {
+        datos.pedidos.forEach(p => {
+          const fila = document.createElement('tr');
+
+          const celdaNumero = document.createElement('td');
+          celdaNumero.textContent = p.NUMERO_PEDIDO;
+          fila.appendChild(celdaNumero);
+
+          const celdaImporte = document.createElement('td');
+          celdaImporte.className = 'num';
+          celdaImporte.textContent = formato(p.IMPORTE);
+          fila.appendChild(celdaImporte);
+
+          cuerpo.appendChild(fila);
+        });
+      }
+
+      document.getElementById('total').textContent =
+        'Total gastado por el cliente: ' + formato(datos.total) + ' €';
+      zona.hidden = false;
+    });
+  </script>
+      <a href="inicio.html" class="volver">← Volver al inicio</a>
+
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestionar clientes</title>
+  <!--<style>
+    label { display: inline-block; width: 100px; margin-bottom: 10px; }
+    #mensaje.ok    { color: green; }
+    #mensaje.error { color: red; }
+    .volver {
+      display: inline-block;
+      margin-bottom: 15px;
+      padding: 8px 14px;
+      background: #2c6fbb;
+      color: white;
+      text-decoration: none;
+      border-radius: 6px;
+    }
+    .volver:hover { background: #1f5290; }
+  </style>-->
+</head>
+<body>
+
+  <h1>Gestionar clientes</h1>
+
+  <label for="buscar">NIF</label>
+  <input type="text" id="buscar" list="listaNifs" placeholder="Selecciona un NIF" autocomplete="off" />
+  <datalist id="listaNifs"></datalist>
+  <button type="button" id="cargar">Cargar</button>
+
+  <form id="formulario" hidden>
+    <hr />
+    <label for="NIF">NIF</label>
+    <input type="text" id="NIF" name="NIF" readonly /><br />
+
+    <label for="NOMBRE">Nombre</label>
+    <input type="text" id="NOMBRE" name="NOMBRE" maxlength="100" required /><br />
+
+    <label for="DIRECCION">Dirección</label>
+    <input type="text" id="DIRECCION" name="DIRECCION" maxlength="150" /><br />
+
+    <label for="TELEFONO">Teléfono</label>
+    <input type="tel" id="TELEFONO" name="TELEFONO" maxlength="15" /><br />
+
+    <label for="EMAIL">Email</label>
+    <input type="email" id="EMAIL" name="EMAIL" maxlength="100" /><br />
+
+    <button type="submit">Actualizar</button>
+    <button type="button" id="borrar">Borrar</button>
+  </form>
+
+  <p id="mensaje"></p>
+
+  <script>
+    const buscar     = document.getElementById('buscar');
+    const lista      = document.getElementById('listaNifs');
+    const formulario = document.getElementById('formulario');
+    const mensaje    = document.getElementById('mensaje');
+    const campos     = ['NIF', 'NOMBRE', 'DIRECCION', 'TELEFONO', 'EMAIL'];
+
+    function mostrar(texto, ok) {
+      mensaje.className = ok ? 'ok' : 'error';
+      mensaje.textContent = texto;
+    }
+
+    // Envía datos por POST y devuelve el JSON (o un error legible)
+    async function enviar(url, datos) {
+      try {
+        const r = await fetch(url, { method: 'POST', body: datos });
+        const texto = await r.text();
+        try {
+          return JSON.parse(texto);
+        } catch (e) {
+          return { ok: false, error: 'Respuesta no válida del servidor: ' + texto };
+        }
+      } catch (err) {
+        return { ok: false, error: 'Error de conexión: ' + err };
+      }
+    }
+
+    // Rellena el desplegable de NIF
+    function cargarNifs() {
+      lista.innerHTML = '';
+      fetch('../PHP/listar_nifs.php')
+        .then(r => r.json())
+        .then(nifs => {
+          nifs.forEach(nif => {
+            const opcion = document.createElement('option');
+            opcion.value = nif;
+            lista.appendChild(opcion);
+          });
+        });
+    }
+    cargarNifs();
+
+    // Cargar los datos del cliente en el formulario
+    document.getElementById('cargar').addEventListener('click', async () => {
+      const nif = buscar.value.trim();
+      if (nif === '') { mostrar('Selecciona un NIF', false); return; }
+
+      const r = await fetch('../PHP/obtener_clientes.php?NIF=' + encodeURIComponent(nif));
+      const texto = await r.text();
+      let clientes;
+      try {
+        clientes = JSON.parse(texto);
+      } catch (e) {
+        mostrar('Respuesta no válida del servidor: ' + texto, false);
+        return;
+      }
+
+      if (clientes.length === 0) {
+        formulario.hidden = true;
+        mostrar('No existe ningún cliente con ese NIF', false);
+        return;
+      }
+
+      campos.forEach(c => document.getElementById(c).value = clientes[0][c] ?? '');
+      formulario.hidden = false;
+      mostrar('', true);
+    });
+
+    // Actualizar
+    formulario.addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+      const respuesta = await enviar('../PHP/actualizar_cliente.php', new FormData(formulario));
+      mostrar(respuesta.ok ? 'Cliente actualizado correctamente' : respuesta.error, respuesta.ok);
+    });
+
+    // Borrar
+    document.getElementById('borrar').addEventListener('click', async () => {
+      const nif = document.getElementById('NIF').value;
+      if (!confirm('¿Seguro que quieres borrar al cliente ' + nif + '?')) return;
+
+      const datos = new FormData();
+      datos.append('NIF', nif);
+      const respuesta = await enviar('../PHP/borrar_cliente.php', datos);
+
+      if (respuesta.ok) {
+        mostrar('Cliente borrado correctamente', true);
+        formulario.hidden = true;
+        formulario.reset();
+        buscar.value = '';
+        cargarNifs();
+      } else {
+        mostrar(respuesta.error, false);
+      }
+    });
+  </script>
+    <a href="inicio.html" class="volver">← Volver al inicio</a>
+
+</body>
+</html>
