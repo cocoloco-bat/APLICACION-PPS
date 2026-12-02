@@ -1,39 +1,19 @@
 <?php
 /* 
 Aqui vamos a poner las funciones de crear pedidos , listarlos que ya estan y demas
+OJO: este archivo lo compartimos. deCliente() y totalGastado() las usa la parte de empresa
+(obtener_pedidos.php) y crear() y resumenGastos() la parte de bares. NO duplicar funciones.
 
+EJEMPLO: tablas provisionales hasta que Mario cree la base de datos.
+  pedidos       (NUMERO_PEDIDO, NIF, FECHA, IMPORTE, NOTA)
+  lineas_pedido (NUMERO_PEDIDO, ID_BEBIDA, CAJAS, PRECIO)
 */
+
+require_once __DIR__ . '/Bebida.php';
+
+
 class Pedido
 {
-    private PDO $conexion;
-
-    public function __construct(PDO $conexion)
-    {
-        $this->conexion = $conexion;
-    }
-
-    // Pedidos de un cliente, ordenados por número
-    public function deCliente(string $nif): array
-    {
-        $consulta = $this->conexion->prepare(
-            "SELECT NUMERO_PEDIDO, IMPORTE FROM pedidos WHERE NIF = ? ORDER BY NUMERO_PEDIDO"
-        );
-        $consulta->execute([$nif]);
-        return $consulta->fetchAll();
-    }
-
-    // Suma de los importes de una lista de pedidos
-    public function totalGastado(array $pedidos): float
-    {
-        $total = 0;
-        foreach ($pedidos as $pedido) {
-            $total += (float) $pedido['IMPORTE'];
-        }
-        return round($total, 2);
-    }
-    
-    // esta parte es de aitor , trabajamos en el mismo archivo pero son funciones distintas para cosas distintas
-    require_once __DIR__ . '/Bebida.php'; 
     private PDO $conexion;
 
     public function __construct(PDO $conexion)
@@ -44,7 +24,7 @@ class Pedido
     /*
      * Crea un pedido para el bar con ese NIF.
      *   $lineas = [ID_BEBIDA => cajas, ...]   por ejemplo [3 => 5] = 5 cajas de la bebida 3
-     * Devuelve el numero del pedido.
+     * Devuelve el número del pedido.
      * Si algo falla (no hay stock, bebida que no existe...) no se guarda NADA.
      */
     public function crear(string $nif, array $lineas, string $nota): int
@@ -55,7 +35,7 @@ class Pedido
 
         $bebidas = new Bebida($this->conexion);
 
-        // Transaccion: o se guarda todo el pedido o no se guarda nada
+        // Transacción: o se guarda todo el pedido o no se guarda nada
         $this->conexion->beginTransaction();
 
         try {
@@ -97,7 +77,7 @@ class Pedido
         }
     }
 
-    // Pedidos de un cliente, ordenados por numero
+    // Pedidos de un cliente, ordenados por número
     public function deCliente(string $nif): array
     {
         $consulta = $this->conexion->prepare(
@@ -117,7 +97,7 @@ class Pedido
         return round($total, 2);
     }
 
-    // Lo que lleva gastado un cliente: total, numero de pedidos y gasto de este mes
+    // Lo que lleva gastado un cliente: total, número de pedidos y gasto de este mes
     public function resumenGastos(string $nif): array
     {
         $pedidos   = $this->deCliente($nif);
