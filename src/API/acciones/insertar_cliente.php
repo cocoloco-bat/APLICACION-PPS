@@ -1,5 +1,6 @@
 <?php
-include_once "conexion.php";
+require_once __DIR__ . '/../config/Conexiones.php';
+require_once __DIR__ . '/../modelos/Cliente.php';
 header('Content-Type: application/json; charset=utf-8');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -27,20 +28,17 @@ if ($EMAIL !== '' && !filter_var($EMAIL, FILTER_VALIDATE_EMAIL)) {
     exit;
 }
 
-try {
-    $stmt = $con->prepare("INSERT INTO clientes (NIF, NOMBRE, DIRECCION, TELEFONO, EMAIL) VALUES (?, ?, ?, ?, ?)");
-    $stmt->bind_param('sssss', $NIF, $NOMBRE, $DIRECCION, $TELEFONO, $EMAIL);
-    $stmt->execute();
-    $stmt->close();
+$cliente = new Cliente(conectar());
 
+try {
+    $cliente->insertar($NIF, $NOMBRE, $DIRECCION, $TELEFONO, $EMAIL);
     echo json_encode(['ok' => true]);
-} catch (mysqli_sql_exception $e) {
-    if ($e->getCode() == 1062) {
+} catch (PDOException $e) {
+    if (($e->errorInfo[1] ?? 0) == 1062) {
         echo json_encode(['ok' => false, 'error' => 'Ya existe un cliente con ese NIF']);
     } else {
+        error_log($e->getMessage());
         echo json_encode(['ok' => false, 'error' => 'Error al guardar el cliente']);
     }
 }
-
-$con->close();
 ?>

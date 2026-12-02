@@ -1,5 +1,6 @@
 <?php
-include_once "conexion.php";
+require_once __DIR__ . '/../config/Conexiones.php';
+require_once __DIR__ . '/../modelos/Cliente.php';
 header('Content-Type: application/json; charset=utf-8');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -22,16 +23,13 @@ if ($EMAIL !== '' && !filter_var($EMAIL, FILTER_VALIDATE_EMAIL)) {
     exit;
 }
 
-try {
-    $stmt = $con->prepare("UPDATE clientes SET NOMBRE=?, DIRECCION=?, TELEFONO=?, EMAIL=? WHERE NIF=?");
-    $stmt->bind_param('sssss', $NOMBRE, $DIRECCION, $TELEFONO, $EMAIL, $NIF);
-    $stmt->execute();
-    $stmt->close();
+$cliente = new Cliente(conectar());
 
+try {
+    $cliente->actualizar($NIF, $NOMBRE, $DIRECCION, $TELEFONO, $EMAIL);
     echo json_encode(['ok' => true]);
-} catch (mysqli_sql_exception $e) {
+} catch (PDOException $e) {
+    error_log($e->getMessage());
     echo json_encode(['ok' => false, 'error' => 'Error al actualizar el cliente']);
 }
-
-$con->close();
 ?>

@@ -1,18 +1,17 @@
 <?php
-include_once "conexion.php";
+require_once __DIR__ . '/../config/Conexiones.php';
+require_once __DIR__ . '/../modelos/Cliente.php';
 header('Content-Type: application/json; charset=utf-8');
 
 $NIF = trim($_GET['NIF'] ?? '');
 
+$cliente = new Cliente(conectar());
+
 if ($NIF === '') {
-    $resultado = $con->query("SELECT NIF, NOMBRE, DIRECCION, TELEFONO, EMAIL FROM clientes ORDER BY NOMBRE");
-    $clientes = $resultado->fetch_all(MYSQLI_ASSOC);
+    $clientes = $cliente->obtenerTodos();
 } else {
-    $stmt = $con->prepare("SELECT NIF, NOMBRE, DIRECCION, TELEFONO, EMAIL FROM clientes WHERE NIF = ?");
-    $stmt->bind_param('s', $NIF);
-    $stmt->execute();
-    $clientes = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-    $stmt->close();
+    $encontrado = $cliente->buscarPorNif($NIF);
+    $clientes = $encontrado === null ? [] : [$encontrado];
 }
 
 echo json_encode($clientes);

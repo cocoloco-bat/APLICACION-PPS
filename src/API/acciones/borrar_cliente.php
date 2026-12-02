@@ -1,5 +1,6 @@
 <?php
-include_once "conexion.php";
+require_once __DIR__ . '/../config/Conexiones.php';
+require_once __DIR__ . '/../modelos/Cliente.php';
 header('Content-Type: application/json; charset=utf-8');
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -14,25 +15,20 @@ if ($NIF === '') {
     exit;
 }
 
-try {
-    $stmt = $con->prepare("DELETE FROM clientes WHERE NIF = ?");
-    $stmt->bind_param('s', $NIF);
-    $stmt->execute();
-    $borrados = $stmt->affected_rows;
-    $stmt->close();
+$cliente = new Cliente(conectar());
 
-    if ($borrados === 0) {
+try {
+    if ($cliente->borrar($NIF) === 0) {
         echo json_encode(['ok' => false, 'error' => 'No existe ningún cliente con ese NIF']);
     } else {
         echo json_encode(['ok' => true]);
     }
-} catch (mysqli_sql_exception $e) {
-    if ($e->getCode() == 1451) {
+} catch (PDOException $e) {
+    if (($e->errorInfo[1] ?? 0) == 1451) {
         echo json_encode(['ok' => false, 'error' => 'No se puede borrar: el cliente tiene pedidos']);
     } else {
+        error_log($e->getMessage());
         echo json_encode(['ok' => false, 'error' => 'Error al borrar el cliente']);
     }
 }
-
-$con->close();
 ?>

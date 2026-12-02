@@ -46,7 +46,7 @@
     const mensaje  = document.getElementById('mensaje');
 
     // 1. Rellenar el desplegable con los NIF
-    fetch('../PHP/listar_nifs.php')
+    fetch('../../API/acciones/listar_nifs.php')
       .then(r => r.json())
       .then(nifs => {
         nifs.forEach(nif => {
@@ -61,7 +61,7 @@
       const nif = inputNif.value.trim();
       mensaje.textContent = 'Consultando...';
 
-      fetch('../PHP/obtener_clientes.php?NIF=' + encodeURIComponent(nif))
+      fetch('../../API/acciones/obtener_clientes.php?NIF=' + encodeURIComponent(nif))
         .then(r => r.text())
         .then(texto => {
           let clientes;

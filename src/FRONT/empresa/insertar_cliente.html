@@ -50,7 +50,7 @@
     formulario.addEventListener('submit', (evento) => {
       evento.preventDefault();   // evita que la página se recargue
 
-      fetch('../PHP/insertar_cliente.php', {
+      fetch('../../API/acciones/insertar_cliente.php', {
         method: 'POST',
         body: new FormData(formulario)
       })

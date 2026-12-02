@@ -82,7 +82,7 @@
     // Rellena el desplegable de NIF
     function cargarNifs() {
       lista.innerHTML = '';
-      fetch('../PHP/listar_nifs.php')
+      fetch('../../API/acciones/listar_nifs.php')
         .then(r => r.json())
         .then(nifs => {
           nifs.forEach(nif => {
@@ -99,7 +99,7 @@
       const nif = buscar.value.trim();
       if (nif === '') { mostrar('Selecciona un NIF', false); return; }
 
-      const r = await fetch('../PHP/obtener_clientes.php?NIF=' + encodeURIComponent(nif));
+      const r = await fetch('../../API/acciones/obtener_clientes.php?NIF=' + encodeURIComponent(nif));
       const texto = await r.text();
       let clientes;
       try {
@@ -123,7 +123,7 @@
     // Actualizar
     formulario.addEventListener('submit', async (evento) => {
       evento.preventDefault();
-      const respuesta = await enviar('../PHP/actualizar_cliente.php', new FormData(formulario));
+      const respuesta = await enviar('../../API/acciones/actualizar_cliente.php', new FormData(formulario));
       mostrar(respuesta.ok ? 'Cliente actualizado correctamente' : respuesta.error, respuesta.ok);
     });
 
@@ -134,7 +134,7 @@
 
       const datos = new FormData();
       datos.append('NIF', nif);
-      const respuesta = await enviar('../PHP/borrar_cliente.php', datos);
+      const respuesta = await enviar('../../API/acciones/borrar_cliente.php', datos);
 
       if (respuesta.ok) {
         mostrar('Cliente borrado correctamente', true);

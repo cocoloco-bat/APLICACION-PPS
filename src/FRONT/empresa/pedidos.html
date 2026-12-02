@@ -57,7 +57,7 @@
     }
 
     // Rellenar el desplegable de NIF
-    fetch('../PHP/listar_nifs.php')
+    fetch('../../API/acciones/listar_nifs.php')
       .then(r => r.json())
       .then(nifs => {
         nifs.forEach(nif => {
@@ -80,7 +80,7 @@
 
       let datos;
       try {
-        const r = await fetch('../PHP/obtener_pedidos.php?NIF=' + encodeURIComponent(nif));
+        const r = await fetch('../../API/acciones/obtener_pedidos.php?NIF=' + encodeURIComponent(nif));
         const texto = await r.text();
         try {
           datos = JSON.parse(texto);

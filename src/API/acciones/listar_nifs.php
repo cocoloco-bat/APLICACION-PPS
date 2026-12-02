@@ -1,9 +1,10 @@
 <?php
-include_once "conexion.php";
+<?php
+require_once __DIR__ . '/../config/Conexiones.php';
+require_once __DIR__ . '/../modelos/Cliente.php';
 header('Content-Type: application/json; charset=utf-8');
 
-$resultado = $con->query("SELECT NIF FROM clientes ORDER BY NIF");
-$nifs = array_column($resultado->fetch_all(MYSQLI_ASSOC), 'NIF');
+$cliente = new Cliente(conectar());
 
-echo json_encode($nifs);
+echo json_encode($cliente->listarNifs());
 ?>

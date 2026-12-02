@@ -1,5 +1,7 @@
 <?php
-include_once "conexion.php";
+require_once __DIR__ . '/../config/Conexiones.php';
+require_once __DIR__ . '/../modelos/Cliente.php';
+require_once __DIR__ . '/../modelos/Pedido.php';
 header('Content-Type: application/json; charset=utf-8');
 
 $NIF = trim($_GET['NIF'] ?? '');
@@ -9,34 +11,21 @@ if ($NIF === '') {
     exit;
 }
 
-// Comprobar que el cliente existe y obtener su nombre
-$stmt = $con->prepare("SELECT NOMBRE FROM clientes WHERE NIF = ?");
-$stmt->bind_param('s', $NIF);
-$stmt->execute();
-$cliente = $stmt->get_result()->fetch_assoc();
-$stmt->close();
+$conexion = conectar();
+$cliente  = (new Cliente($conexion))->buscarPorNif($NIF);
 
-if (!$cliente) {
+if ($cliente === null) {
     echo json_encode(['ok' => false, 'error' => 'No existe ningún cliente con ese NIF']);
     exit;
 }
 
-// Pedidos del cliente
-$stmt = $con->prepare("SELECT NUMERO_PEDIDO, IMPORTE FROM pedidos WHERE NIF = ? ORDER BY NUMERO_PEDIDO");
-$stmt->bind_param('s', $NIF);
-$stmt->execute();
-$pedidos = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
-$stmt->close();
-
-$total = 0;
-foreach ($pedidos as $p) {
-    $total += (float)$p['IMPORTE'];
-}
+$pedido  = new Pedido($conexion);
+$pedidos = $pedido->deCliente($NIF);
 
 echo json_encode([
     'ok'      => true,
     'cliente' => $cliente['NOMBRE'],
     'pedidos' => $pedidos,
-    'total'   => round($total, 2)
+    'total'   => $pedido->totalGastado($pedidos)
 ]);
 ?>
