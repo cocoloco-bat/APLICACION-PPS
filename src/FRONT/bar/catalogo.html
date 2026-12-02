@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hacer un pedido</title>
+</head>
+<body>
+  <h1>Hacer un pedido</h1>
+
+  <form id="formulario">
+    <table>
+      <thead>
+        <tr><th>Bebida</th><th>Precio por caja (€)</th><th>Cajas disponibles</th><th>Cajas que quiero</th></tr>
+      </thead>
+      <tbody id="cuerpo"></tbody>
+    </table>
+
+    <p>
+      <label for="NOTA">Nota para el pedido (opcional)</label><br />
+      <textarea id="NOTA" name="NOTA" maxlength="200" rows="3" cols="40"
+                placeholder="Ej: dejar en la puerta trasera"></textarea>
+    </p>
+
+    <p>Total del pedido: <strong id="total">0.00</strong> €</p>
+
+    <button type="submit">Hacer pedido</button>
+  </form>
+
+  <p id="mensaje"></p>
+
+  <a href="inicio.html">← Volver al inicio</a>
+
+  <script>
+    const API        = '../../API/acciones/';
+    const formulario = document.getElementById('formulario');
+    const cuerpo     = document.getElementById('cuerpo');
+    const mensaje    = document.getElementById('mensaje');
+    const textoTotal = document.getElementById('total');
+
+    // 1. Pedir el catálogo y pintar una fila por bebida
+    async function cargarCatalogo() {
+      cuerpo.innerHTML = '';
+      try {
+        const r = await fetch(API + 'obtener_catalogo.php');
+        const bebidas = await r.json();
+
+        if (bebidas.length === 0) {
+          mensaje.textContent = 'No hay bebidas en el catálogo.';
+          return;
+        }
+
+        bebidas.forEach(b => {
+          const fila = document.createElement('tr');
+
+          const nombre = document.createElement('td');
+          nombre.textContent = b.NOMBRE;
+
+          const precio = document.createElement('td');
+          precio.textContent = Number(b.PRECIO).toFixed(2);
+
+          const stock = document.createElement('td');
+          stock.textContent = b.STOCK > 0 ? b.STOCK : 'Agotado';
+
+          const celdaCajas = document.createElement('td');
+          const input = document.createElement('input');
+          input.type = 'number';
+          input.name = 'cajas[' + b.ID_BEBIDA + ']';
+          input.min = 0;
+          input.max = Math.min(b.STOCK, 100);
+          input.value = 0;
+          input.dataset.precio = b.PRECIO;
+          input.disabled = b.STOCK <= 0;      // si está agotada no se puede pedir
+          input.addEventListener('input', calcularTotal);
+          celdaCajas.appendChild(input);
+
+          fila.append(nombre, precio, stock, celdaCajas);
+          cuerpo.appendChild(fila);
+        });
+        calcularTotal();
+      } catch (err) {
+        mensaje.textContent = 'No se ha podido cargar el catálogo.';
+      }
+    }
+
+    // 2. Total aproximado mientras eliges (el de verdad lo calcula el servidor)
+    function calcularTotal() {
+      let total = 0;
+      cuerpo.querySelectorAll('input').forEach(input => {
+        total += (Number(input.value) || 0) * Number(input.dataset.precio);
+      });
+      textoTotal.textContent = total.toFixed(2);
+    }
+
+    // 3. Enviar el pedido
+    formulario.addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+      mensaje.textContent = 'Enviando pedido...';
+
+      try {
+        const r = await fetch(API + 'crear_pedido.php', { method: 'POST', body: new FormData(formulario) });
+        const respuesta = await r.json();
+
+        if (respuesta.ok) {
+          mensaje.textContent = 'Pedido nº ' + respuesta.numero + ' realizado correctamente.';
+          formulario.reset();
+          cargarCatalogo();           // recargar para ver el stock actualizado
+        } else {
+          mensaje.textContent = respuesta.error;
+        }
+      } catch (err) {
+        mensaje.textContent = 'Error al enviar el pedido.';
+      }
+    });
+
+    cargarCatalogo();
+  </script>
+</body>
+</html>
