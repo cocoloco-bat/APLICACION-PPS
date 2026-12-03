@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Distribuidora - Iniciar sesión</title>
+</head>
+<body>
+  <h1>Iniciar sesión</h1>
+
+  <form id="formulario">
+    <p>
+      <label for="usuario">Usuario</label><br />
+      <input type="text" id="usuario" name="usuario" maxlength="50" required />
+    </p>
+    <p>
+      <label for="password">Contraseña</label><br />
+      <input type="password" id="password" name="password" required />
+    </p>
+    <button type="submit">Entrar</button>
+  </form>
+
+  <p id="mensaje"></p>
+
+  <p>¿Eres un bar y no tienes cuenta? <a href="registro.html">Regístrate</a></p>
+
+  <script>
+    const API        = '../API/acciones/';
+    const formulario = document.getElementById('formulario');
+    const mensaje    = document.getElementById('mensaje');
+
+    // Si ya hay sesión iniciada, lo mandamos directamente a su inicio
+    fetch(API + 'sesion.php')
+      .then(r => r.json())
+      .then(s => {
+        if (s.sesion) {
+          location.href = s.tipo === 'empresa' ? 'empresa/inicio.html' : 'bar/inicio.html';
+        }
+      })
+      .catch(() => {});
+
+    // Enviar usuario y contraseña a la API
+    formulario.addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+      mensaje.textContent = 'Comprobando...';
+
+      try {
+        const r = await fetch(API + 'login.php', { method: 'POST', body: new FormData(formulario) });
+        const respuesta = await r.json();
+
+        if (respuesta.ok) {
+          location.href = respuesta.redirigir;   // bar/inicio.html o empresa/inicio.html
+        } else {
+          mensaje.textContent = respuesta.error;
+          document.getElementById('password').value = '';
+        }
+      } catch (err) {
+        mensaje.textContent = 'Error al conectar con el servidor.';
+      }
+    });
+  </script>
+</body>
+</html>
