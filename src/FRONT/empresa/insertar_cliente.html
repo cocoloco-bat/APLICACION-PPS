@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Insertar cliente</title>
+   <!--<style>
+    label { display: inline-block; width: 100px; margin-bottom: 10px; }
+    #mensaje.ok    { color: green; }
+    #mensaje.error { color: red; }
+    .volver {
+  display: inline-block;
+  margin-bottom: 15px;
+  padding: 8px 14px;
+  background: #2c6fbb;
+  color: white;
+  text-decoration: none;
+  border-radius: 6px;
+}
+.volver:hover { background: #1f5290; }
+  </style>-->
+</head>
+<body>
+  <h1>Insertar cliente</h1>
+  <form id="formulario">
+    <label for="NIF">NIF</label>
+    <input type="text" id="NIF" name="NIF" maxlength="9" required /><br />
+
+    <label for="NOMBRE">Nombre</label>
+    <input type="text" id="NOMBRE" name="NOMBRE" maxlength="100" required /><br />
+
+    <label for="DIRECCION">Dirección</label>
+    <input type="text" id="DIRECCION" name="DIRECCION" maxlength="150" /><br />
+
+    <label for="TELEFONO">Teléfono</label>
+    <input type="tel" id="TELEFONO" name="TELEFONO" maxlength="15" /><br />
+
+    <label for="EMAIL">Email</label>
+    <input type="email" id="EMAIL" name="EMAIL" maxlength="100" /><br />
+
+    <button type="submit">Insertar</button>
+  </form>
+
+  <p id="mensaje"></p>
+
+  <script>
+    const formulario = document.getElementById('formulario');
+    const mensaje    = document.getElementById('mensaje');
+
+    formulario.addEventListener('submit', (evento) => {
+      evento.preventDefault();   // evita que la página se recargue
+
+      fetch('../../API/acciones/insertar_cliente.php', {
+        method: 'POST',
+        body: new FormData(formulario)
+      })
+        .then(r => r.text())
+        .then(texto => {
+          let respuesta;
+          try {
+            respuesta = JSON.parse(texto);
+          } catch (e) {
+            mensaje.className = 'error';
+            mensaje.textContent = 'Respuesta no válida del servidor: ' + texto;
+            return;
+          }
+
+          if (respuesta.ok) {
+            mensaje.className = 'ok';
+            mensaje.textContent = 'Cliente insertado correctamente';
+            formulario.reset();
+          } else {
+            mensaje.className = 'error';
+            mensaje.textContent = respuesta.error;
+          }
+        })
+        .catch(err => {
+          mensaje.className = 'error';
+          mensaje.textContent = 'Error de conexión: ' + err;
+        });
+    });
+  </script>
+      <a href="inicio.html" class="volver">← Volver al inicio</a>
+
+</body>
+</html>

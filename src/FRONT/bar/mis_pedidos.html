@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mis pedidos y gastos</title>
+</head>
+<body>
+  <h1>Mis pedidos y gastos</h1>
+
+  <h2>Gastos</h2>
+  <p>Total gastado: <strong id="total">0.00</strong> €</p>
+  <p>Gastado este mes: <strong id="mes">0.00</strong> €</p>
+  <p>Número de pedidos: <strong id="numero">0</strong></p>
+
+  <h2>Pedidos</h2>
+  <table>
+    <thead>
+      <tr><th>Nº pedido</th><th>Fecha</th><th>Importe (€)</th><th>Nota</th></tr>
+    </thead>
+    <tbody id="cuerpo"></tbody>
+  </table>
+
+  <p id="mensaje"></p>
+
+  <a href="inicio.html">← Volver al inicio</a>
+
+  <script>
+    const API     = '../../API/acciones/';
+    const cuerpo  = document.getElementById('cuerpo');
+    const mensaje = document.getElementById('mensaje');
+
+    async function cargar() {
+      try {
+        const r = await fetch(API + 'obtener_mis_pedidos.php');
+        const datos = await r.json();
+
+        if (!datos.ok) {
+          mensaje.textContent = datos.error;
+          return;
+        }
+
+        // Gastos
+        document.getElementById('total').textContent  = Number(datos.gastos.total).toFixed(2);
+        document.getElementById('mes').textContent    = Number(datos.gastos.esteMes).toFixed(2);
+        document.getElementById('numero').textContent = datos.gastos.numPedidos;
+
+        // Pedidos
+        if (datos.pedidos.length === 0) {
+          mensaje.textContent = 'Todavía no has hecho ningún pedido.';
+          return;
+        }
+
+        datos.pedidos.forEach(p => {
+          const fila = document.createElement('tr');
+          [p.NUMERO_PEDIDO, p.FECHA, Number(p.IMPORTE).toFixed(2), p.NOTA ?? ''].forEach(valor => {
+            const celda = document.createElement('td');
+            celda.textContent = valor;   // textContent: si la nota trae HTML, se ve como texto (no se ejecuta)
+            fila.appendChild(celda);
+          });
+          cuerpo.appendChild(fila);
+        });
+      } catch (err) {
+        mensaje.textContent = 'No se han podido cargar los pedidos.';
+      }
+    }
+
+    cargar();
+  </script>
+</body>
+</html>
