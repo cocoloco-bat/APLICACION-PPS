@@ -69,7 +69,7 @@ CREATE TABLE promociones (
     fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT fk_promociones_bebidas FOREIGN KEY (bebida_id)
-        REFERENCES bebidas(id) ON DELETE RESTRICT ON UPDATE CASCADE,
+        REFERENCES bebidas(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
     CONSTRAINT fk_promociones_clientes FOREIGN KEY (cliente_id)
         REFERENCES clientes(id) ON DELETE SET NULL ON UPDATE CASCADE,
 
