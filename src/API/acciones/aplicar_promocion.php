@@ -40,3 +40,4 @@ try {
     error_log($e->getMessage());
     echo json_encode(['ok' => false, 'error' => 'Error al aplicar la promoción']);
 }
+?>
