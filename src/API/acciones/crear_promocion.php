@@ -1,7 +1,7 @@
 <?php
-/* 
-Esto ya son acciones que debe realizar el servidor 
-Aqui pondremos formularios para crear promociones y demas
+/*
+Esto ya son acciones que debe realizar el servidor.
+Aquí pondremos formularios para crear promociones y demás.
 */
 session_start();
 require_once __DIR__ . '/../config/Conexiones.php';
@@ -47,6 +47,11 @@ if ($alcanceBebidas === 'ESPECIFICA' && $bebidaId === '') {
     exit;
 }
 
+if ($alcanceBebidas !== 'ESPECIFICA' && $bebidaId !== '') {
+    echo json_encode(['ok' => false, 'error' => 'No puedes seleccionar una bebida si el alcance no es específica']);
+    exit;
+}
+
 if ($fechaInicio === '' || $fechaFin === '') {
     echo json_encode(['ok' => false, 'error' => 'Las fechas son obligatorias']);
     exit;
@@ -84,4 +89,3 @@ try {
     echo json_encode(['ok' => false, 'error' => 'Error al guardar la promoción']);
 }
 ?>
-
