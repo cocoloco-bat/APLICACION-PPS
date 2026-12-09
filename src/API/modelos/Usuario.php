@@ -89,6 +89,9 @@ class Usuario
         $usuario = trim($usuario);
         $nif = $nif === null ? '' : strtoupper(trim($nif));
 
+        if (!mb_check_encoding($usuario, 'UTF-8')) {
+            throw new InvalidArgumentException('El usuario tiene caracteres no válidos');
+        }
         if (mb_strlen($usuario) < 3 || mb_strlen($usuario) > 50) {
             throw new InvalidArgumentException('El usuario debe tener entre 3 y 50 caracteres');
         }

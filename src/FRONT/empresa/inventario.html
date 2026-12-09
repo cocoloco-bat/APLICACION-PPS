@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Distribuidora - Inventario</title>
+</head>
+<body>
+  <h1>Inventario de bebidas</h1>
+
+  <p id="mensaje"></p>
+
+  <h2>Bebidas +18 (con alcohol) — <span id="totalAlcoholicas">0</span> cajas</h2>
+  <table>
+    <thead>
+      <tr><th>Bebida</th><th>Precio por caja (€)</th><th>Cajas</th><th>Estado</th><th>Modificar stock</th></tr>
+    </thead>
+    <tbody id="alcoholicas"></tbody>
+  </table>
+
+  <h2>Bebidas -18 (sin alcohol) — <span id="totalSinAlcohol">0</span> cajas</h2>
+  <table>
+    <thead>
+      <tr><th>Bebida</th><th>Precio por caja (€)</th><th>Cajas</th><th>Estado</th><th>Modificar stock</th></tr>
+    </thead>
+    <tbody id="sinAlcohol"></tbody>
+  </table>
+
+  <p>Total en el almacén: <strong id="total">0</strong> cajas</p>
+
+  <h2>Añadir bebida nueva</h2>
+  <form id="nueva">
+    <p>
+      <label for="nombre">Nombre</label><br />
+      <input type="text" id="nombre" name="nombre" maxlength="100" required />
+    </p>
+    <p>
+      <label for="precio">Precio por caja (€)</label><br />
+      <input type="number" id="precio" name="precio" min="0" step="0.01" required />
+    </p>
+    <p>
+      <label for="stock">Cajas</label><br />
+      <input type="number" id="stock" name="stock" min="0" value="0" required />
+    </p>
+    <p>
+      <label><input type="checkbox" name="alcoholica" /> Con alcohol (+18)</label>
+    </p>
+    <button type="submit">Añadir</button>
+  </form>
+
+  <p><a href="inicio.html">← Volver al inicio</a></p>
+
+  <script>
+    const API     = '../../API/acciones/';
+    const mensaje = document.getElementById('mensaje');
+
+    // 1. Pedir el inventario y pintar las dos tablas
+    async function cargarInventario() {
+      try {
+        const r = await fetch(API + 'obtener_inventario.php');
+
+        // Sin sesión o sin permiso: al login
+        if (r.status === 401 || r.status === 403) {
+          location.href = '../login.html';
+          return;
+        }
+
+        const datos = await r.json();
+        if (!datos.ok) {
+          mensaje.textContent = datos.error;
+          return;
+        }
+
+        pintarTabla('alcoholicas', datos.alcoholicas);
+        pintarTabla('sinAlcohol', datos.sinAlcohol);
+        document.getElementById('totalAlcoholicas').textContent = datos.totales.alcoholicas;
+        document.getElementById('totalSinAlcohol').textContent  = datos.totales.sinAlcohol;
+        document.getElementById('total').textContent            = datos.totales.total;
+      } catch (err) {
+        mensaje.textContent = 'No se ha podido cargar el inventario.';
+      }
+    }
+
+    // 2. Una fila por bebida, con su formulario para sumar o restar cajas
+    function pintarTabla(id, bebidas) {
+      const cuerpo = document.getElementById(id);
+      cuerpo.innerHTML = '';
+
+      if (bebidas.length === 0) {
+        const fila = document.createElement('tr');
+        const celda = document.createElement('td');
+        celda.colSpan = 5;
+        celda.textContent = 'No hay bebidas en este apartado.';
+        fila.appendChild(celda);
+        cuerpo.appendChild(fila);
+        return;
+      }
+
+      bebidas.forEach(b => {
+        const fila = document.createElement('tr');
+
+        const nombre = document.createElement('td');
+        nombre.textContent = b.NOMBRE;
+
+        const precio = document.createElement('td');
+        precio.textContent = Number(b.PRECIO).toFixed(2);
+
+        const stock = document.createElement('td');
+        stock.textContent = b.STOCK;
+        if (b.STOCK < 10) stock.style.color = 'red';   // poco stock: hay que reponer
+
+        const estado = document.createElement('td');
+        estado.textContent = Number(b.ACTIVA) === 1 ? 'A la venta' : 'Desactivada';
+
+        const celdaForm = document.createElement('td');
+        const form = document.createElement('form');
+        form.innerHTML =
+          '<input type="number" name="cajas" min="1" value="1" style="width:60px" /> ' +
+          '<button type="submit" value="sumar">+ Sumar</button> ' +
+          '<button type="submit" value="restar">− Restar</button>';
+        form.addEventListener('submit', (evento) => {
+          evento.preventDefault();
+          cambiarStock(b.ID_BEBIDA, form.cajas.value, evento.submitter.value);
+        });
+        celdaForm.appendChild(form);
+
+        fila.append(nombre, precio, stock, estado, celdaForm);
+        cuerpo.appendChild(fila);
+      });
+    }
+
+    // 3. Sumar o restar cajas
+    async function cambiarStock(id, cajas, accion) {
+      const datos = new FormData();
+      datos.append('id', id);
+      datos.append('cajas', cajas);
+      datos.append('accion', accion);
+
+      try {
+        const r = await fetch(API + 'actualizar_stock.php', { method: 'POST', body: datos });
+        const respuesta = await r.json();
+        mensaje.textContent = respuesta.ok ? 'Stock actualizado.' : respuesta.error;
+        cargarInventario();
+      } catch (err) {
+        mensaje.textContent = 'Error al actualizar el stock.';
+      }
+    }
+
+    // 4. Añadir una bebida nueva
+    const nueva = document.getElementById('nueva');
+    nueva.addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+
+      try {
+        const r = await fetch(API + 'crear_bebida.php', { method: 'POST', body: new FormData(nueva) });
+        const respuesta = await r.json();
+
+        if (respuesta.ok) {
+          mensaje.textContent = 'Bebida añadida al inventario.';
+          nueva.reset();
+          cargarInventario();
+        } else {
+          mensaje.textContent = respuesta.error;
+        }
+      } catch (err) {
+        mensaje.textContent = 'Error al añadir la bebida.';
+      }
+    });
+
+    cargarInventario();
+  </script>
+</body>
+</html>

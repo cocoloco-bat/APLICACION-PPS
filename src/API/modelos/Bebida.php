@@ -1,40 +1,51 @@
 <?php
-/* 
-Aqui vamos a poner el catalogo e inventario 
+/*
+Aqui vamos a poner el catalogo e inventario
 
+Usa la tabla bebidas de src/BBDD/base-de-datos.sql:
+  bebidas (id, nombre, alcoholica, cantidad, precio, descripcion, activa)
+  alcoholica = 1 -> +18   |   alcoholica = 0 -> -18
+
+OJO: las consultas devuelven los datos con los nombres que ya usa el resto del proyecto
+(catalogo.html, Pedido.php, Promocion.php), así no hay que cambiar nada en sus archivos:
+  ID_BEBIDA, NOMBRE, PRECIO, STOCK, ALCOHOLICA, ACTIVA
 */
 class Bebida
 {
     private PDO $conexion;
+
+    // Columnas de la tabla con el nombre que usa el resto del proyecto
+    private const CAMPOS = "id AS ID_BEBIDA, nombre AS NOMBRE, precio AS PRECIO,
+                           cantidad AS STOCK, alcoholica AS ALCOHOLICA, activa AS ACTIVA";
 
     public function __construct(PDO $conexion)
     {
         $this->conexion = $conexion;
     }
 
-    // Todas las bebidas con su precio por caja y las cajas que quedan
+    // Bebidas a la venta (activas) con su precio por caja y las cajas que quedan
     public function catalogo(): array
     {
         $consulta = $this->conexion->query(
-            "SELECT ID_BEBIDA, NOMBRE, PRECIO, STOCK, ALCOHOLICA FROM bebidas ORDER BY NOMBRE"
+            "SELECT " . self::CAMPOS . " FROM bebidas WHERE activa = 1 ORDER BY nombre"
         );
         return $consulta->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    // Solo las bebidas +18 (con alcohol)
+    // INVENTARIO: bebidas +18 (con alcohol), también las desactivadas
     public function catalogoAlcoholicas(): array
     {
         $consulta = $this->conexion->query(
-            "SELECT ID_BEBIDA, NOMBRE, PRECIO, STOCK, ALCOHOLICA FROM bebidas WHERE ALCOHOLICA = 1 ORDER BY NOMBRE"
+            "SELECT " . self::CAMPOS . " FROM bebidas WHERE alcoholica = 1 ORDER BY nombre"
         );
         return $consulta->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    // Solo las bebidas -18 (sin alcohol)
+    // INVENTARIO: bebidas -18 (sin alcohol), también las desactivadas
     public function catalogoSinAlcohol(): array
     {
         $consulta = $this->conexion->query(
-            "SELECT ID_BEBIDA, NOMBRE, PRECIO, STOCK, ALCOHOLICA FROM bebidas WHERE ALCOHOLICA = 0 ORDER BY NOMBRE"
+            "SELECT " . self::CAMPOS . " FROM bebidas WHERE alcoholica = 0 ORDER BY nombre"
         );
         return $consulta->fetchAll(PDO::FETCH_ASSOC);
     }
@@ -43,7 +54,7 @@ class Bebida
     public function buscar(int $id): ?array
     {
         $consulta = $this->conexion->prepare(
-            "SELECT ID_BEBIDA, NOMBRE, PRECIO, STOCK, ALCOHOLICA FROM bebidas WHERE ID_BEBIDA = ?"
+            "SELECT " . self::CAMPOS . " FROM bebidas WHERE id = ?"
         );
         $consulta->execute([$id]);
         $bebida = $consulta->fetch(PDO::FETCH_ASSOC);
@@ -58,14 +69,21 @@ class Bebida
         if ($nombre === '') {
             throw new InvalidArgumentException("El nombre de la bebida no puede estar vacío");
         }
+        // Un texto mal codificado haría fallar el JSON de todo el catálogo
+        if (!mb_check_encoding($nombre, 'UTF-8')) {
+            throw new InvalidArgumentException("El nombre tiene caracteres no válidos");
+        }
+        if (mb_strlen($nombre) > 100) {
+            throw new InvalidArgumentException("El nombre no puede tener más de 100 caracteres");
+        }
         if ($stock < 0 || $precio < 0) {
             throw new InvalidArgumentException("El stock y el precio no pueden ser negativos");
         }
 
         $consulta = $this->conexion->prepare(
-            "INSERT INTO bebidas (NOMBRE, PRECIO, STOCK, ALCOHOLICA) VALUES (?, ?, ?, ?)"
+            "INSERT INTO bebidas (nombre, alcoholica, cantidad, precio, activa) VALUES (?, ?, ?, ?, 1)"
         );
-        $consulta->execute([$nombre, $precio, $stock, $alcoholica ? 1 : 0]);
+        $consulta->execute([$nombre, $alcoholica ? 1 : 0, $stock, round($precio, 2)]);
 
         return (int) $this->conexion->lastInsertId();
     }
@@ -85,7 +103,7 @@ class Bebida
         }
 
         $consulta = $this->conexion->prepare(
-            "UPDATE bebidas SET STOCK = STOCK + ? WHERE ID_BEBIDA = ?"
+            "UPDATE bebidas SET cantidad = cantidad + ? WHERE id = ?"
         );
         $consulta->execute([$cajas, $id]);
         return $consulta->rowCount() === 1;
@@ -100,7 +118,7 @@ class Bebida
         }
 
         $consulta = $this->conexion->prepare(
-            "UPDATE bebidas SET STOCK = STOCK - ? WHERE ID_BEBIDA = ? AND STOCK >= ?"
+            "UPDATE bebidas SET cantidad = cantidad - ? WHERE id = ? AND cantidad >= ?"
         );
         $consulta->execute([$cajas, $id, $cajas]);
         return $consulta->rowCount() === 1;
@@ -109,19 +127,19 @@ class Bebida
     // Total de cajas en el almacén
     public function totalUnidades(): int
     {
-        return (int) $this->conexion->query("SELECT COALESCE(SUM(STOCK), 0) FROM bebidas")->fetchColumn();
+        return (int) $this->conexion->query("SELECT COALESCE(SUM(cantidad), 0) FROM bebidas")->fetchColumn();
     }
 
     // Total de cajas de bebidas +18
     public function contarAlcoholicas(): int
     {
-        return (int) $this->conexion->query("SELECT COALESCE(SUM(STOCK), 0) FROM bebidas WHERE ALCOHOLICA = 1")->fetchColumn();
+        return (int) $this->conexion->query("SELECT COALESCE(SUM(cantidad), 0) FROM bebidas WHERE alcoholica = 1")->fetchColumn();
     }
 
     // Total de cajas de bebidas -18
     public function contarSinAlcohol(): int
     {
-        return (int) $this->conexion->query("SELECT COALESCE(SUM(STOCK), 0) FROM bebidas WHERE ALCOHOLICA = 0")->fetchColumn();
+        return (int) $this->conexion->query("SELECT COALESCE(SUM(cantidad), 0) FROM bebidas WHERE alcoholica = 0")->fetchColumn();
     }
 
     // Los pedidos de los bares (descontar stock + guardar el pedido) los hace Pedido::crear()
