@@ -46,14 +46,16 @@ if ($datos === null) {
 
 // 3. Login correcto: nuevo id de sesión (evita robo de sesión) y guardamos los datos
 session_regenerate_id(true);
-$_SESSION['ID']      = (int) $datos['ID'];
-$_SESSION['USUARIO'] = $datos['USUARIO'];
-$_SESSION['NIF']     = $datos['NIF'];
-$_SESSION['TIPO']    = $datos['TIPO'];
+$_SESSION['ID']         = (int) $datos['id'];
+$_SESSION['USUARIO']    = $datos['usuario'];
+$_SESSION['ROL']        = $datos['rol'];          // ADMIN, TRABAJADOR, BAR, EMPRESA o CLIENTE
+$_SESSION['TIPO']       = $datos['tipo'];         // 'empresa' (distribuidora) o 'bar' (clientes)
+$_SESSION['CLIENTE_ID'] = $datos['cliente_id'] === null ? null : (int) $datos['cliente_id'];
+$_SESSION['NIF']        = $datos['nif'];          // NIF del cliente (null para el personal)
 
 echo json_encode([
     'ok'        => true,
-    'tipo'      => $datos['TIPO'],
-    'redirigir' => $datos['TIPO'] === 'empresa' ? 'empresa/inicio.html' : 'bar/inicio.html',
+    'tipo'      => $datos['tipo'],
+    'redirigir' => $datos['tipo'] === 'empresa' ? 'empresa/inicio.html' : 'bar/inicio.html',
 ]);
 ?>

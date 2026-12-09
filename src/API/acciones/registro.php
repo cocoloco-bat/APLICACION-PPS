@@ -6,8 +6,8 @@ Aqui pondremos formularios de registrro vaya
 Recibe por POST: usuario, password, password2, nif, tipo
 Responde en JSON: { ok: true } o { ok: false, error: '...' }
 
-SEGURIDAD: cualquiera puede registrarse como bar,
-pero solo un usuario de la empresa (con sesión iniciada) puede crear cuentas de empresa.
+SEGURIDAD: cualquiera puede registrarse como bar (si su NIF ya está dado de alta como cliente BAR),
+pero solo el personal de la distribuidora (con sesión iniciada) puede crear cuentas de empresa (rol TRABAJADOR).
 */
 session_start();
 require_once __DIR__ . '/../config/Conexiones.php';
@@ -47,7 +47,9 @@ if ($tipo === 'empresa' && ($_SESSION['TIPO'] ?? '') !== 'empresa') {
 $usuarios = new Usuario(conectar());
 
 try {
-    $usuarios->registrar($usuario, $password, $tipo, $nif);
+    // Si la cuenta la crea alguien de la distribuidora, guardamos quién fue (creado_por)
+    $creadoPor = isset($_SESSION['ID']) ? (int) $_SESSION['ID'] : null;
+    $usuarios->registrar($usuario, $password, $tipo, $nif, $creadoPor);
     echo json_encode(['ok' => true]);
 } catch (DomainException | InvalidArgumentException $e) {
     // Errores "normales" (usuario repetido, NIF mal...): se le enseñan al usuario

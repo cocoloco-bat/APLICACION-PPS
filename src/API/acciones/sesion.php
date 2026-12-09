@@ -10,7 +10,11 @@ COMO USARLO EN OTRAS ACCIONES:
     haySesion();      // si vale para los dos, pero hay que haber hecho login
 
     Después tenéis los datos del usuario en:
-    $_SESSION['ID'], $_SESSION['USUARIO'], $_SESSION['NIF'], $_SESSION['TIPO']
+    $_SESSION['ID'], $_SESSION['USUARIO'], $_SESSION['ROL'], $_SESSION['TIPO'],
+    $_SESSION['CLIENTE_ID'] y $_SESSION['NIF'] (estos dos son null para el personal)
+
+    TIPO 'empresa' = ADMIN y TRABAJADOR (la distribuidora)
+    TIPO 'bar'     = BAR, EMPRESA y CLIENTE (los que compran)
 
 SI SE LLAMA DIRECTAMENTE desde el FRONT (fetch a sesion.php)
 devuelve en JSON si hay sesión y de qué tipo es el usuario.
@@ -66,6 +70,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME']) === __FILE__) {
             'ok'      => true,
             'sesion'  => true,
             'usuario' => $_SESSION['USUARIO'],
+            'rol'     => $_SESSION['ROL'],
             'tipo'    => $_SESSION['TIPO'],
             'nif'     => $_SESSION['NIF'],
         ]);
