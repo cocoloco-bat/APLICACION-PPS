@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Crear promoción</title>
+</head>
+<body>
+  <h1>Crear promoción</h1>
+
+  <form id="formulario">
+    <label for="codigo">Código</label><br>
+    <input type="text" id="codigo" name="codigo" required><br><br>
+
+    <label for="descripcion">Descripción</label><br>
+    <textarea id="descripcion" name="descripcion" required></textarea><br><br>
+
+    <label for="tipo_descuento">Tipo de descuento</label><br>
+    <select id="tipo_descuento" name="tipo_descuento" required>
+      <option value="PORCENTAJE">Porcentaje</option>
+      <option value="FIJO">Importe fijo</option>
+    </select><br><br>
+
+    <label for="descuento">Descuento</label><br>
+    <input type="number" id="descuento" name="descuento" step="0.01" min="0.01" required><br><br>
+
+    <label for="alcance_bebidas">Alcance</label><br>
+    <select id="alcance_bebidas" name="alcance_bebidas" required>
+      <option value="TODAS">Todas las bebidas</option>
+      <option value="ALCOHOLICAS">Solo bebidas alcohólicas</option>
+      <option value="ESPECIFICA">Una bebida específica</option>
+    </select><br><br>
+
+    <label for="bebida_id">Bebida específica</label><br>
+    <select id="bebida_id" name="bebida_id">
+      <option value="">Ninguna</option>
+      <option value="1">Cerveza</option>
+      <option value="2">Coca-Cola</option>
+      <option value="3">Agua</option>
+    </select><br><br>
+
+    <label for="cliente_id">Cliente específico</label><br>
+    <select id="cliente_id" name="cliente_id">
+      <option value="">Todos los clientes</option>
+      <option value="1">Cliente 1</option>
+      <option value="2">Cliente 2</option>
+    </select><br><br>
+
+    <label for="fecha_inicio">Fecha y hora de inicio</label><br>
+    <input type="datetime-local" id="fecha_inicio" name="fecha_inicio" required><br><br>
+
+    <label for="fecha_fin">Fecha y hora de fin</label><br>
+    <input type="datetime-local" id="fecha_fin" name="fecha_fin" required><br><br>
+
+    <button type="submit">Crear promoción</button>
+  </form>
+
+  <p id="mensaje"></p>
+
+  <a href="inicio.html">← Volver al inicio</a>
+
+  <script>
+    const API = '../../API/acciones/';
+    const formulario = document.getElementById('formulario');
+    const mensaje = document.getElementById('mensaje');
+
+    formulario.addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+
+      mensaje.textContent = 'Creando promoción...';
+
+      try {
+        const respuesta = await fetch(API + 'crear_promocion.php', {
+          method: 'POST',
+          body: new FormData(formulario)
+        });
+
+        const datos = await respuesta.json();
+
+        if (datos.ok) {
+          mensaje.textContent = 'Promoción creada correctamente.';
+          formulario.reset();
+        } else {
+          mensaje.textContent = datos.error;
+        }
+      } catch (error) {
+        mensaje.textContent = 'Error al crear la promoción.';
+      }
+    });
+  </script>
+</body>
+</html>
