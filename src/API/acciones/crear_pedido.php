@@ -1,19 +1,30 @@
 <?php
-/* 
-Esto ya son acciones que debe realizar el servidor 
+/*
+Esto ya son acciones que debe realizar el servidor
 Aqui pondremos formularios de crear pedidos y demas
+
+Solo para bares. Recibe por POST:
+  cajas[ID_BEBIDA] = número de cajas   (una por cada bebida del catálogo)
+  NOTA             = aviso opcional para el pedido
 */
-session_start();
+require_once __DIR__ . '/sesion.php';
+soloBar();
+
 require_once __DIR__ . '/../config/Conexiones.php';
 require_once __DIR__ . '/../modelos/Pedido.php';
 header('Content-Type: application/json; charset=utf-8');
 
-// EJEMPLO: hasta que esté el login, si no hay sesión usamos un bar de ejemplo.
-// Cuando exista sesion.php, cambiar por lo que diga el compañero del login.
-$NIF = $_SESSION['NIF'] ?? 'EJEMPLO';
-
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     echo json_encode(['ok' => false, 'error' => 'Método no permitido']);
+    exit;
+}
+
+// El cliente sale SIEMPRE de la sesión, nunca del formulario
+$clienteId = $_SESSION['CLIENTE_ID'] ?? null;
+$usuarioId = $_SESSION['ID'] ?? null;
+
+if ($clienteId === null) {
+    echo json_encode(['ok' => false, 'error' => 'Tu usuario no está asociado a ningún cliente']);
     exit;
 }
 
@@ -61,7 +72,7 @@ if (mb_strlen($NOTA) > 200) {
 $pedido = new Pedido(conectar());
 
 try {
-    $numero = $pedido->crear($NIF, $lineas, $NOTA);
+    $numero = $pedido->crear((int) $clienteId, $usuarioId === null ? null : (int) $usuarioId, $lineas, $NOTA);
     echo json_encode(['ok' => true, 'numero' => $numero]);
 } catch (DomainException | InvalidArgumentException $e) {
     // Errores "normales" (sin stock, bebida que no existe): se le enseñan al usuario
@@ -70,4 +81,3 @@ try {
     error_log($e->getMessage());
     echo json_encode(['ok' => false, 'error' => 'Error al guardar el pedido']);
 }
-?>

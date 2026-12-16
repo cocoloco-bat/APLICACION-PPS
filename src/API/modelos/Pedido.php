@@ -1,16 +1,19 @@
 <?php
-/* 
+/*
 Aqui vamos a poner las funciones de crear pedidos , listarlos que ya estan y demas
 OJO: este archivo lo compartimos. deCliente() y totalGastado() las usa la parte de empresa
 (obtener_pedidos.php) y crear() y resumenGastos() la parte de bares. NO duplicar funciones.
 
-EJEMPLO: tablas provisionales hasta que Mario cree la base de datos.
-  pedidos       (NUMERO_PEDIDO, NIF, FECHA, IMPORTE, NOTA)
-  lineas_pedido (NUMERO_PEDIDO, ID_BEBIDA, CAJAS, PRECIO)
+Usa las tablas de src/BBDD/base-de-datos.sql:
+  pedidos        (id, numero_pedido, cliente_id, usuario_id, promocion_id, fecha_pedido, estado, importe_total...)
+  detalle_pedido (pedido_id, bebida_id, cantidad, precio_unitario, descuento)
+  notas          (cliente_id, pedido_id, usuario_id, contenido)   <- aquí va la nota del pedido
+
+Las consultas devuelven los nombres que ya usan los HTML:
+  NUMERO_PEDIDO, FECHA, IMPORTE, ESTADO, NOTA
 */
 
 require_once __DIR__ . '/Bebida.php';
-
 
 class Pedido
 {
@@ -22,12 +25,14 @@ class Pedido
     }
 
     /*
-     * Crea un pedido para el bar con ese NIF.
-     *   $lineas = [ID_BEBIDA => cajas, ...]   por ejemplo [3 => 5] = 5 cajas de la bebida 3
-     * Devuelve el número del pedido.
+     * Crea un pedido para un cliente.
+     *   $clienteId = id del cliente (tabla clientes) -> $_SESSION['CLIENTE_ID']
+     *   $usuarioId = id del usuario que lo hace       -> $_SESSION['ID']
+     *   $lineas    = [ID_BEBIDA => cajas, ...]   por ejemplo [3 => 5] = 5 cajas de la bebida 3
+     * Devuelve el número del pedido (ej: PED-20261211-4F2A9C).
      * Si algo falla (no hay stock, bebida que no existe...) no se guarda NADA.
      */
-    public function crear(string $nif, array $lineas, string $nota): int
+    public function crear(int $clienteId, ?int $usuarioId, array $lineas, string $nota): string
     {
         if (count($lineas) === 0) {
             throw new InvalidArgumentException('El pedido está vacío');
@@ -45,7 +50,7 @@ class Pedido
             foreach ($lineas as $idBebida => $cajas) {
                 $bebida = $bebidas->buscar($idBebida);
 
-                if ($bebida === null) {
+                if ($bebida === null || (int) $bebida['ACTIVA'] !== 1) {
                     throw new DomainException('Una de las bebidas no existe');
                 }
                 if (!$bebidas->descontarStock($idBebida, $cajas)) {
@@ -56,17 +61,28 @@ class Pedido
                 $detalle[] = [$idBebida, $cajas, $bebida['PRECIO']];
             }
 
-            $consulta = $this->conexion->prepare(
-                "INSERT INTO pedidos (NIF, FECHA, IMPORTE, NOTA) VALUES (?, ?, ?, ?)"
-            );
-            $consulta->execute([$nif, date('Y-m-d H:i:s'), round($importe, 2), $nota]);
-            $numero = (int) $this->conexion->lastInsertId();
+            // Número de pedido único y difícil de adivinar
+            $numero = 'PED-' . date('Ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
 
             $consulta = $this->conexion->prepare(
-                "INSERT INTO lineas_pedido (NUMERO_PEDIDO, ID_BEBIDA, CAJAS, PRECIO) VALUES (?, ?, ?, ?)"
+                "INSERT INTO pedidos (numero_pedido, cliente_id, usuario_id, importe_total) VALUES (?, ?, ?, ?)"
+            );
+            $consulta->execute([$numero, $clienteId, $usuarioId, round($importe, 2)]);
+            $pedidoId = (int) $this->conexion->lastInsertId();
+
+            $consulta = $this->conexion->prepare(
+                "INSERT INTO detalle_pedido (pedido_id, bebida_id, cantidad, precio_unitario) VALUES (?, ?, ?, ?)"
             );
             foreach ($detalle as [$idBebida, $cajas, $precio]) {
-                $consulta->execute([$numero, $idBebida, $cajas, $precio]);
+                $consulta->execute([$pedidoId, $idBebida, $cajas, $precio]);
+            }
+
+            // La nota del pedido va en la tabla notas
+            if ($nota !== '') {
+                $consulta = $this->conexion->prepare(
+                    "INSERT INTO notas (cliente_id, pedido_id, usuario_id, contenido) VALUES (?, ?, ?, ?)"
+                );
+                $consulta->execute([$clienteId, $pedidoId, $usuarioId, $nota]);
             }
 
             $this->conexion->commit();
@@ -77,22 +93,33 @@ class Pedido
         }
     }
 
-    // Pedidos de un cliente, ordenados por número
+    // Pedidos de un cliente (por su NIF), del más antiguo al más nuevo
     public function deCliente(string $nif): array
     {
         $consulta = $this->conexion->prepare(
-            "SELECT NUMERO_PEDIDO, FECHA, IMPORTE, NOTA FROM pedidos WHERE NIF = ? ORDER BY NUMERO_PEDIDO"
+            "SELECT p.numero_pedido AS NUMERO_PEDIDO,
+                    p.fecha_pedido  AS FECHA,
+                    p.importe_total AS IMPORTE,
+                    p.estado        AS ESTADO,
+                    (SELECT GROUP_CONCAT(n.contenido SEPARATOR ' | ')
+                       FROM notas n WHERE n.pedido_id = p.id) AS NOTA
+             FROM pedidos p
+             JOIN clientes c ON c.id = p.cliente_id
+             WHERE c.nif = ?
+             ORDER BY p.fecha_pedido, p.id"
         );
         $consulta->execute([$nif]);
         return $consulta->fetchAll();
     }
 
-    // Suma de los importes de una lista de pedidos
+    // Suma de los importes de una lista de pedidos (los cancelados no cuentan)
     public function totalGastado(array $pedidos): float
     {
         $total = 0;
         foreach ($pedidos as $pedido) {
-            $total += (float) $pedido['IMPORTE'];
+            if (($pedido['ESTADO'] ?? '') !== 'CANCELADO') {
+                $total += (float) $pedido['IMPORTE'];
+            }
         }
         return round($total, 2);
     }
@@ -112,4 +139,3 @@ class Pedido
         ];
     }
 }
-?>

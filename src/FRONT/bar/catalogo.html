@@ -43,6 +43,7 @@
       cuerpo.innerHTML = '';
       try {
         const r = await fetch(API + 'obtener_catalogo.php');
+        if (r.status === 401 || r.status === 403) { location.href = '../login.html'; return; }
         const bebidas = await r.json();
 
         if (bebidas.length === 0) {

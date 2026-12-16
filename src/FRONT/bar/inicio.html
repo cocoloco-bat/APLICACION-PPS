@@ -10,7 +10,17 @@
 
   <nav>
     <a href="catalogo.html">Ver bebidas y hacer un pedido</a><br />
-    <a href="mis_pedidos.html">Mis pedidos y gastos</a>
+    <a href="mis_pedidos.html">Mis pedidos y gastos</a><br />
+    <a href="cliente_cupon.html">Comprobar un código de promoción</a><br />
+    <a href="#" id="salir">Cerrar sesión</a>
   </nav>
+  <script>
+    // Cerrar sesión
+    document.getElementById('salir').addEventListener('click', async (evento) => {
+      evento.preventDefault();
+      await fetch('../../API/acciones/logout.php');
+      location.href = '../login.html';
+    });
+  </script>
 </body>
 </html>
