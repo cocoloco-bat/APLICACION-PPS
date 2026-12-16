@@ -4,7 +4,7 @@ Esto ya son acciones que debe realizar el servidor
 Aqui pondremos formularios de crear pedidos y demas
 
 Solo para bares. Recibe por POST:
-  cajas[ID_BEBIDA] = número de cajas   (una por cada bebida del catálogo)
+  cajas[ID_BEBIDA] = numero de cajas   (una por cada bebida del catálogo)
   NOTA             = aviso opcional para el pedido
 */
 require_once __DIR__ . '/sesion.php';
@@ -19,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-// El cliente sale SIEMPRE de la sesión, nunca del formulario
+// El cliente sale SIEMPRE de la sesion, nunca del formulario
 $clienteId = $_SESSION['CLIENTE_ID'] ?? null;
 $usuarioId = $_SESSION['ID'] ?? null;
 
