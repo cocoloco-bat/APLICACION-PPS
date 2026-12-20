@@ -11,25 +11,90 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-$NIF       = trim($_POST['NIF'] ?? '');
-$NOMBRE    = trim($_POST['NOMBRE'] ?? '');
-$DIRECCION = trim($_POST['DIRECCION'] ?? '');
-$TELEFONO  = trim($_POST['TELEFONO'] ?? '');
-$EMAIL     = trim($_POST['EMAIL'] ?? '');
+// Devuelve el valor recortado, o null si viene vacío (para guardar NULL en la BD)
+function valorONull(string $clave): ?string
+{
+    $valor = trim($_POST[$clave] ?? '');
+    return $valor === '' ? null : $valor;
+}
 
-if ($NIF === '' || $NOMBRE === '') {
-    echo json_encode(['ok' => false, 'error' => 'El NIF y el nombre son obligatorios']);
+$NIF          = trim($_POST['NIF'] ?? '');
+$TIPO_CLIENTE = strtoupper(trim($_POST['TIPO_CLIENTE'] ?? ''));
+$NOMBRE       = valorONull('NOMBRE');
+$APELLIDOS    = valorONull('APELLIDOS');
+$RAZON_SOCIAL = valorONull('RAZON_SOCIAL');
+$DIRECCION    = valorONull('DIRECCION');
+$TELEFONO     = valorONull('TELEFONO');
+$EMAIL        = valorONull('EMAIL');
+
+// --- Validaciones ---
+if ($NIF === '') {
+    echo json_encode(['ok' => false, 'error' => 'El NIF es obligatorio']);
     exit;
 }
-if ($EMAIL !== '' && !filter_var($EMAIL, FILTER_VALIDATE_EMAIL)) {
+if (!in_array($TIPO_CLIENTE, ['FISICO', 'EMPRESA', 'BAR'], true)) {
+    echo json_encode(['ok' => false, 'error' => 'El tipo de cliente no es válido']);
+    exit;
+}
+
+if ($TIPO_CLIENTE === 'FISICO') {
+    // Particular: necesita nombre; no tiene razón social
+    if ($NOMBRE === null) {
+        echo json_encode(['ok' => false, 'error' => 'El nombre es obligatorio para un particular']);
+        exit;
+    }
+    $RAZON_SOCIAL = null;
+} else {
+    // Empresa o bar: necesita razón social; no usa nombre ni apellidos
+    if ($RAZON_SOCIAL === null) {
+        echo json_encode(['ok' => false, 'error' => 'La razón social es obligatoria para empresas y bares']);
+        exit;
+    }
+    $NOMBRE    = null;
+    $APELLIDOS = null;
+}
+
+if ($EMAIL !== null && !filter_var($EMAIL, FILTER_VALIDATE_EMAIL)) {
     echo json_encode(['ok' => false, 'error' => 'El email no es válido']);
     exit;
+}
+
+// Longitudes máximas según la tabla clientes
+$maximos = [
+    'NIF'          => [$NIF, 20],
+    'NOMBRE'       => [$NOMBRE, 100],
+    'APELLIDOS'    => [$APELLIDOS, 150],
+    'RAZON_SOCIAL' => [$RAZON_SOCIAL, 150],
+    'DIRECCION'    => [$DIRECCION, 200],
+    'TELEFONO'     => [$TELEFONO, 20],
+    'EMAIL'        => [$EMAIL, 150],
+];
+foreach ($maximos as $campo => [$valor, $max]) {
+    if ($valor !== null && mb_strlen($valor) > $max) {
+        echo json_encode(['ok' => false, 'error' => "El campo $campo no puede superar $max caracteres"]);
+        exit;
+    }
 }
 
 $cliente = new Cliente(conectar());
 
 try {
-    $cliente->actualizar($NIF, $NOMBRE, $DIRECCION, $TELEFONO, $EMAIL);
+    $existe = $cliente->actualizar(
+        $NIF,
+        $TIPO_CLIENTE,
+        $NOMBRE,
+        $APELLIDOS,
+        $RAZON_SOCIAL,
+        $DIRECCION,
+        $TELEFONO,
+        $EMAIL
+    );
+
+    if (!$existe) {
+        echo json_encode(['ok' => false, 'error' => 'No existe ningún cliente con ese NIF']);
+        exit;
+    }
+
     echo json_encode(['ok' => true]);
 } catch (PDOException $e) {
     error_log($e->getMessage());

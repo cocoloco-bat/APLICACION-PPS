@@ -1,5 +1,5 @@
 <?php
-// Solo la empresa (distribuidora) puede modificar clientes
+// Solo la empresa (distribuidora) puede borrar clientes
 require_once __DIR__ . '/sesion.php';
 soloEmpresa();
 require_once __DIR__ . '/../config/Conexiones.php';
@@ -17,16 +17,22 @@ if ($NIF === '') {
     echo json_encode(['ok' => false, 'error' => 'Falta el NIF']);
     exit;
 }
+if (mb_strlen($NIF) > 20) {
+    echo json_encode(['ok' => false, 'error' => 'El NIF no puede superar 20 caracteres']);
+    exit;
+}
 
 $cliente = new Cliente(conectar());
 
 try {
+    // borrar() devuelve 0 si no existe el NIF y 1 si lo ha borrado
     if ($cliente->borrar($NIF) === 0) {
         echo json_encode(['ok' => false, 'error' => 'No existe ningún cliente con ese NIF']);
     } else {
         echo json_encode(['ok' => true]);
     }
 } catch (PDOException $e) {
+    // 1451 = clave foránea con ON DELETE RESTRICT (pedidos.cliente_id)
     if (($e->errorInfo[1] ?? 0) == 1451) {
         echo json_encode(['ok' => false, 'error' => 'No se puede borrar: el cliente tiene pedidos']);
     } else {
